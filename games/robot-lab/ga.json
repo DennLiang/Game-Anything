@@ -1,0 +1,154 @@
+{
+  "id": "robot-lab",
+  "version": "2.0.0",
+  "title": "Sweeper Engineer",
+  "titleZh": "扫地机器人工程师",
+  "genre": "Educational puzzle / engineering builder",
+  "domain": "Robot hardware-software co-design for a floor-sweeping robot: wheel sets and climbing height, board compute tiers, battery capacity versus power draw, brush cleaning modules for hard floor and carpet, directional sensor mounting (3D rig), and a five-layer algorithm tree (localisation & mapping, coverage planning, path planning, obstacle avoidance, docking) with improvement options and a history of sweeping-robot papers and open-source projects.",
+  "knowledgeGoal": "Choose a hardware set the budget and battery allow, mount sensors facing the right way, then pick localisation, coverage, path-planning, avoidance and docking algorithms down a category → algorithm → improvement tree whose sensor and compute requirements the hardware actually satisfies, so the sweeper covers the floor and returns to its dock.",
+  "engine": "plain",
+  "entry": "game/index.html",
+  "contributors": [
+    {
+      "name": "Game-Anything contributors"
+    }
+  ],
+  "license": {
+    "code": "MIT",
+    "file": "LICENSE"
+  },
+  "contentRating": "everyone",
+  "original": true,
+  "platforms": [
+    "desktop"
+  ],
+  "playerModes": [
+    "single"
+  ],
+  "minutes": 15,
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "play": {
+    "mode": "finite",
+    "steps": [
+      {
+        "click": "#lvcard-bedroom",
+        "expect": "总功率 = 轮组 + 主控板 + 清洁模块 + 传感器；续航 = 电池容量 ÷ 总功率。"
+      },
+      {
+        "click": "#card-body-low",
+        "expect": "已装上：超薄低矮机"
+      },
+      {
+        "click": "#card-wheel-diff",
+        "expect": "已装上：两轮差速轮组"
+      },
+      {
+        "click": "#card-board-mcu32",
+        "expect": "已装上：32 位 MCU"
+      },
+      {
+        "click": "#card-battery-li",
+        "expect": "已装上：锂电池"
+      },
+      {
+        "click": "#card-clean-roller",
+        "expect": "已装上：滚刷吸口"
+      },
+      {
+        "click": "#card-sensor-camera",
+        "expect": "已装上：摄像头 L2 低位 5cm ⇄"
+      },
+      {
+        "click": "#card-sensor-encoder",
+        "expect": "已装上：光电编码器"
+      },
+      {
+        "click": "#to-software",
+        "expect": "软件算法方案"
+      },
+      {
+        "click": "#toggle-nav",
+        "expect": "视觉 SLAM"
+      },
+      {
+        "click": "#cat-nav-c-visual",
+        "expect": "RTAB-Map"
+      },
+      {
+        "click": "#opt-nav-rtabmap",
+        "expect": "已选定：RTAB-Map"
+      },
+      {
+        "click": "#mod-nav-loop",
+        "expect": "已选定：RTAB-Map（词袋回环检测）"
+      },
+      {
+        "click": "#toggle-cover",
+        "expect": "分区全局规划（要 SLAM 地图）"
+      },
+      {
+        "click": "#cat-cover-c-zone",
+        "expect": "分区 · BCD 牛耕式分解"
+      },
+      {
+        "click": "#opt-cover-zones-bcd",
+        "expect": "已选定：分区 · BCD 牛耕式分解"
+      },
+      {
+        "click": "#mod-cover-order",
+        "expect": "已选定：分区 · BCD 牛耕式分解（最近邻分区顺序）"
+      },
+      {
+        "click": "#toggle-navi",
+        "expect": "图搜索（栅格最短路）"
+      },
+      {
+        "click": "#cat-navi-c-search",
+        "expect": "A* 启发式搜索"
+      },
+      {
+        "click": "#opt-navi-astar",
+        "expect": "已选定：A* 启发式搜索"
+      },
+      {
+        "click": "#toggle-avoid",
+        "expect": "测距式"
+      },
+      {
+        "click": "#cat-avoid-c-vision",
+        "expect": "摄像头识别电线、拖鞋这类小障碍（摄像头要朝前 ±30°）"
+      },
+      {
+        "click": "#opt-avoid-vision",
+        "expect": "已选定：视觉避障"
+      },
+      {
+        "click": "#toggle-dock",
+        "expect": "地图回充"
+      },
+      {
+        "click": "#cat-dock-c-map",
+        "expect": "建图自主回充"
+      },
+      {
+        "click": "#opt-dock-map",
+        "expect": "已选定：建图自主回充"
+      },
+      {
+        "click": "#run-sim",
+        "expect": "试运行中…"
+      },
+      {
+        "click": "#skip-sim",
+        "expect": "清扫成功！"
+      },
+      {
+        "click": "#home-btn",
+        "expect": "从零搭一台会自己打扫的扫地机器人"
+      }
+    ]
+  }
+}

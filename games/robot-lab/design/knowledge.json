@@ -1,0 +1,224 @@
+{
+  "version": 2,
+  "goal": "Pick a hardware set the level budget and battery can carry, mount directional sensors facing the right way, then choose localisation & mapping, coverage, path-planning, avoidance and docking algorithms down a category → algorithm → improvement tree whose sensor and compute requirements that hardware satisfies, so the sweeper reaches the coverage goal and docks itself.",
+  "player": "A casual learner who has never built a robot but knows what wheels, batteries and sensors roughly do; also a teacher or robotics-curious player looking for a clear hardware-software dependency lesson and a map of sweeping-robot algorithms from 1959 to 2022.",
+  "rules": [
+    {
+      "id": "K1",
+      "kind": "skill",
+      "statement": "Coverage patterns need position memory: spiral and boustrophedon (弓字形) only unlock with some localisation solution (encoder odometry, IMU dead reckoning or SLAM), and zone planning only unlocks with a SLAM map. Without localisation the only option is random bounce, which leaves much of the floor dirty.",
+      "boundary": "simplified",
+      "boundaryNote": "The simulator abstracts wheel slip away: encoder odometry keeps straight lines exactly. Real robots add IMU fusion and SLAM for drift; the game models that as separate tiers (odometry, IMU/EKF, laser SLAM, visual SLAM) with rising sensor and board requirements.",
+      "misconception": "A fancier random pattern or more power can clean a whole room without knowing where the robot is.",
+      "misconceptionSource": "hypothesised; standard mobile-robot coverage literature treats random bouncing as statistically incomplete and systematic coverage as requiring localisation (e.g. Choset et al., Principles of Robot Motion, coverage chapter).",
+      "source": "Choset, Lynch, Hutchinson, Kantor, Burgard, Kavraki, Thrun. Principles of Robot Motion: Theory, Algorithms, and Implementations (MIT Press, 2005), coverage-path planning chapter; Thrun, Burgard, Fox. Probabilistic Robotics (MIT Press, 2005), odometry and SLAM chapters.",
+      "dependsOn": [],
+      "mechanic": "Coverage nodes cover-spiral / cover-boustro / cover-zones-* carry req REQ_LOC or REQ_SLAM and stay locked until layer ① nav is a localisation node (nav-odom, nav-imu, nav-ekf, any SLAM). In the studio level the reference build (nav-odom + cover-boustro + edge) reaches 96.3% in 420 s and 92.5% in 251 s without the edge pass; random bounce times out.",
+      "verification": "requirements.json R2/R3/R4; data.js TREE.cover req and optionAvailable(); node run of sim.js: studio odom + boustro(+edge) → 92.5% / 96.3% success; cover-random → timeout."
+    },
+    {
+      "id": "K2",
+      "kind": "skill",
+      "statement": "Cleaning modules match floor types: a plain suction inlet cannot clean carpet; a roller brush (滚刷) or power brush is required for carpet cells. Carpet cells count towards coverage, so a hard-floor-only suction leaves them dirty.",
+      "boundary": "simplified",
+      "boundaryNote": "Carpet is a tile type 'C' in the level map. The simulator removes carpet from the target set when the cleaner has no roller (canCarpet = false), and the level goal is set so a hard-floor-only cleaner cannot reach the goal in carpeted levels.",
+      "misconception": "Suction power alone decides cleaning; the brush type does not matter.",
+      "misconceptionSource": "hypothesised; vacuum cleaner specifications distinguish hard-floor suction from carpet-cleaning brush rolls.",
+      "source": "Robot vacuum product documentation on hard-floor inlets versus roller brushes for carpet (concept-level); level data in game/data.js.",
+      "dependsOn": [],
+      "mechanic": "clean-basic has carpet: false; clean-roller and clean-power have carpet: true and wider radii. Levels 2–6 contain carpet zones; carpet cells stay dirty with a plain inlet, which costs about 6% coverage on carpeted floors.",
+      "verification": "requirements.json R5; sim.js buildConfig().canCarpet; node test with the same SLAM + zones build: level 5 (suite, goal 93%) plain inlet 90.3% → fail, roller 98.3% → pass; level 2 plain inlet 92.8% vs roller 99.5%."
+    },
+    {
+      "id": "K3",
+      "kind": "skill",
+      "statement": "A 2 cm threshold between rooms needs a chassis that can climb at least 2 cm: four-wheel drive (2.5 cm) or tracks (3.5 cm). Differential and mecanum wheels climb only 1 cm, so the second room is unreachable no matter how good the algorithm is.",
+      "boundary": "simplified",
+      "boundaryNote": "Climbing is a threshold check on the wheel's climb rating; the simulator models no slope or carpet-edge drag.",
+      "misconception": "Any wheel set can enter every room; the algorithm decides everything.",
+      "misconceptionSource": "hypothesised; robot vacuum specs list a maximum climbing threshold per chassis (typically 1.5–2 cm).",
+      "source": "Robot vacuum chassis specifications (climbing threshold) as commonly published; wheel climb values in game/data.js CATALOG.wheel.",
+      "dependsOn": [],
+      "mechanic": "Threshold cells are passable only when climbCm >= 2. Levels 2, 3, 5 and 6 place thresholds between rooms; even with SLAM + zone planning, 1 cm wheels cannot cross them.",
+      "verification": "requirements.json R5; node test: level 2 with 4wd + roller + SLAM/zones → 99.5%; diff wheels + same → 59.4% (never crosses the threshold)."
+    },
+    {
+      "id": "K4",
+      "kind": "skill",
+      "statement": "A stairwell or drop is invisible without a cliff sensor, and the cliff sensor only works if it faces forward: the robot plans straight across the drop and falls. With a correctly mounted cliff sensor the drop cell is treated as blocked and avoided.",
+      "boundary": "simplified",
+      "boundaryNote": "Cliff cells 'X' are treated as passable when the cliff sensor is missing (the robot walks in and falls), and as blocked when it is installed facing forward. Dropping ends the run immediately.",
+      "misconception": "Falling off a step is a navigation bug that better planning fixes.",
+      "misconceptionSource": "hypothesised; drop-off detection on robots is done by dedicated infrared cliff sensors pointed at the floor.",
+      "source": "Robot vacuum cliff-sensor descriptions from product manuals (concept-level).",
+      "dependsOn": [],
+      "mechanic": "BFS path planning treats 'X' as walkable when no valid cliff sensor is present; stepping on 'X' triggers fall. The duplex / suite / triplex levels place stairwell 'X' blocks. Turning the cliff sensor 90° in the 3D bay makes it invalid and the robot falls again.",
+      "verification": "requirements.json R5/R12; node test: level 3 with forward cliff → 98.7% success; without cliff or with cliff rotated 90° → fall."
+    },
+    {
+      "id": "K5",
+      "kind": "skill",
+      "statement": "Battery life = battery Wh ÷ total power × 60 minutes. Bigger boards, lidar and powerful brushes raise power; a small NiMH pack cannot carry SLAM + powerful cleaning on the larger levels, and running out of battery mid-run is a failure.",
+      "boundary": "simplified",
+      "boundaryNote": "Power is summed from catalog power ratings; runtime is linear and there is no charging curve. A 20% reserve triggers an early return.",
+      "misconception": "Only the battery matters, not the power draw of the chosen motors, boards and sensors.",
+      "misconceptionSource": "hypothesised; runtime = energy / power is basic physics (P = E/t).",
+      "source": "Basic electric power relation (Wh ÷ W = hours); power/Wh values in game/data.js CATALOG.",
+      "dependsOn": [],
+      "mechanic": "Hardware panel shows total power and estimated runtime live; a hint warns when runtime is shorter than the level time limit.",
+      "verification": "requirements.json R6; data.js totalPower()/runtimeMin(); node test: larger levels with the NiMH pack and Linux SoC + lidar run out of battery."
+    },
+    {
+      "id": "K6",
+      "kind": "skill",
+      "statement": "Returning to the dock is part of the job: manual carry-back is not automatic docking. Infrared homing needs the dock IR receiver plus a near-range sensor (IR, ToF, lidar or camera); wall following needs an avoidance sensor plus an encoder; map-based docking needs SLAM.",
+      "boundary": "simplified",
+      "boundaryNote": "Docking is abstracted as direct homing toward the dock cell along a BFS path when the requirements are met; manual docking always ends the run as failure (noDock).",
+      "misconception": "Cleaning the floor is enough; how the robot gets back to its charger is a detail.",
+      "misconceptionSource": "hypothesised; robot vacuum dock homing relies on IR beacons or mapped paths in real systems.",
+      "source": "Robot vacuum auto-recharge descriptions from product manuals (IR beacon / mapped docking, concept-level).",
+      "dependsOn": [
+        "K1"
+      ],
+      "mechanic": "dock-manual ends the run at startReturn with reason 'noDock' even at 100% coverage. dock-ir requires sensor-dock plus one of ir/tof/lidar/camera; dock-map requires SLAM nav; dock-irmap requires SLAM + sensor-dock.",
+      "verification": "requirements.json R3/R7; node test: reference studio build with dock-manual → noDock; dock-ir → docked at 92.5%."
+    },
+    {
+      "id": "K7",
+      "kind": "skill",
+      "statement": "Zone planning is a family of partition methods, not one algorithm: BCD (boustrophedon cell decomposition, Choset 1997) sweeps a vertical slice line and cuts a new cell whenever connectivity changes; morphological connected components dilate obstacles by one cell to close narrow doors and then label the remaining floor; watershed (distance transform) grows 'water' from local maxima of the distance-to-obstacle field and puts boundaries on the ridges. Each method produces a different number and shape of zones on the same floor, and the robot then cleans each zone with boustrophedon lanes and travels between zones with A*.",
+      "boundary": "simplified",
+      "boundaryNote": "All three partitioners run on the level's tile grid (0.2 m cells); cells smaller than 25 cells (1 m²) are merged into the neighbour with the longest shared border. The 3-panel zone demo shows the exact intermediate products (slice labels / dilated floor / distance field) from the real partitioner.",
+      "misconception": "Zone cleaning just means the robot cleans room by room; how the map is cut does not matter.",
+      "misconceptionSource": "hypothesised; players equate '分区' with the room labels on a product map.",
+      "source": "Choset & Pignon, FSR 1997 (BCD); Choset, Annals of Mathematics and AI 2001 (Coverage for Robotics survey); distance transform and watershed segmentation as standard image/map processing.",
+      "dependsOn": [
+        "K1"
+      ],
+      "mechanic": "cover-zones-bcd / cover-zones-morph / cover-zones-water all require SLAM and set fx.pattern 'zones' with fx.zoneMethod bcd / morph / water; sim.js partitionZones() builds a different label map per method, the sim screen tints cleaned cells by zone, the result screen reports the zone count, and the zone demo overlay (#zonedemo) renders input map, intermediate product and final zones for all three methods on any level. Mods 'order' (nearest-zone order) and 'dense' (denser lanes, overlapping coverage) change travel between zones and lane spacing.",
+      "verification": "requirements.json R9; node partitionZones() on the duplex level: BCD 15 zones, morph 3 zones, water 16 zones; sim (carto + loop): duplex bcd 98.7% 1093 s, morph 99.2% 723 s, water 99.4% 1065 s; living room bcd 99.5% 738 s, morph 96.9% 528 s, water 100% 627 s."
+    },
+    {
+      "id": "K8",
+      "kind": "skill",
+      "statement": "2D lidar SLAM algorithms differ in how they match scans and close loops: GMapping (RBPF particle filter, needs wheel odometry, improved proposal + adaptive resampling are its own improvements), Hector SLAM (Gauss-Newton scan matching with multi-resolution maps, no odometry, no loop closure), Karto SLAM (pose graph + sparse pose adjustment SPA), Google Cartographer (submaps + branch-and-bound loop closure + Ceres pose-graph optimisation) and LIO-SAM (lidar-inertial factor graph with IMU preintegration). Higher drift survives fewer steps of the map: the simulator gives each algorithm a base drift and each improvement multiplies it.",
+      "boundary": "simplified",
+      "boundaryNote": "Drift is a scalar multiplier applied to dead-reckoning errors while mapping and during lane following; mapTime is a one-off mapping-time cost. The real algorithms differ in far more than drift (real-time constraints, map representation, failure modes).",
+      "misconception": "All laser SLAM is 'the same LDS mapping'; the named algorithm and its improvements are just branding.",
+      "misconceptionSource": "hypothesised; product marketing calls every lidar robot 'SLAM'.",
+      "source": "Grisetti, Stachniss, Burg, IEEE T-RO 2007 (GMapping); Kohlbrecher et al., SSRR 2011 (Hector); Konolige et al., IROS 2010 (Karto/SPA); Hess, Kohler, Rapp, Andor, ICRA 2016 (Cartographer); Shan et al., IROS 2020 (LIO-SAM); history panel in game/data.js HISTORY (29 entries).",
+      "dependsOn": [],
+      "mechanic": "The ① nav layer is a three-level tree: category → algorithm (GMapping, Hector, Karto, Cartographer, LIO-SAM under '2D 激光 SLAM'; ORB-SLAM3, VINS-Mono, RTAB-Map under '视觉 SLAM') → improvement chips (proposal/resample, multi, spa, loop, Ceres SPA, factor-graph loop). Base drift: carto 0.18, liosam 0.09, gmapping 0.24, karto 0.30, hector 0.54, orbslam 0.36, vins 0.30, rtabmap 0.39; each chip applies fx.driftMul and fx.mapTimeAdd. Hardware gates: lidar + encoder + 32-bit board for GMapping, LIO-SAM also needs IMU and the Linux SoC.",
+      "verification": "requirements.json R8/R10; node matrix (seed 1, loop level, zones-bcd): carto plain → 98.7% 1083 s; karto → 95.6%, karto + SPA → 98.7%; gmapping → 95.6%; hector → 92.1% (goal 92%); orbslam without loop → 94.9%; liosam needs lidar + IMU + encoder + Linux SoC."
+    },
+    {
+      "id": "K9",
+      "kind": "skill",
+      "statement": "Path planning splits into global search on the grid (Dijkstra expands uniformly; A* adds a heuristic and expands far fewer cells; JPS skips symmetric grid points) and local planners that react while moving (DWA samples velocities in a dynamic window; APF uses attract/repel forces and gets stuck in concave obstacles; RRT grows a random tree and gives non-shortest, non-smooth paths). Choosing 'no planner' makes the robot wander and costs ×1.35 time; choosing none of the local planners is not required when a global planner exists, but local planners add a time penalty that shrinks the margin on tight levels.",
+      "boundary": "simplified",
+      "boundaryNote": "Path planning is modelled as a time multiplier (DWA ×1.05, RRT ×1.08, APF ×1.12, none ×1.35) on top of the A* path actually drawn in the simulator; individual grid-search algorithms are distinguished mainly by board requirements.",
+      "misconception": "Path planning is one thing called '导航'; any planner is fine as long as the robot has a map.",
+      "misconceptionSource": "hypothesised; the word '导航' collapses planning into a single feature.",
+      "source": "Dijkstra 1959; Hart, Nilsson, Raphael 1968 (A*); Harabor & Grastien, AAAI 2011 (JPS); Fox, Burgard, Thrun 1997 (DWA); Khatib 1986 (APF); LaValle 1998 (RRT); ROS 2 Navigation2 behaviour-tree navigation stack.",
+      "dependsOn": [
+        "K1"
+      ],
+      "mechanic": "The ③ navi layer is a tree: 不规划（边走边试） → navi-none (no requirement, time ×1.35); 图搜索 → navi-astar / navi-dijkstra / navi-jps (require localisation, JPS also 32-bit); 局部规划 → navi-dwa / navi-apf / navi-rrt (require localisation, DWA and RRT also 32-bit). Zone cleaning and docking both call the A* grid planner; choosing navi-none makes inter-zone travel and return slow.",
+      "verification": "requirements.json R8/R11; node: level 4 carto + loop + spa + zones-bcd with navi variants: jps 1082 s, astar 1091 s, dwa 1131 s, dijkstra 1158 s, rrt 1187 s, apf 1204 s, none 1329 s → timeout failure (limit 1320 s)."
+    },
+    {
+      "id": "K10",
+      "kind": "skill",
+      "statement": "Where a sensor points decides whether it works. Each directional sensor has an effective half-angle around 'forward': bump ±60°, IR ±35°, cliff ±45°, ToF ±15°, camera ±30°. Rotating a sensor outside that window invalidates it; avoidance then degrades along a chain (selected avoidance scheme → forward bump switch → blind), and a mis-mounted cliff sensor lets the robot fall down stairs.",
+      "boundary": "simplified",
+      "boundaryNote": "Mounting position only changes the heading in 45° steps around the chassis; range, height and occlusion are not modelled. The 3D bay projects the real sensor FOV fan on the floor so the invalid directions are visible.",
+      "misconception": "Sensors are just checkboxes on the bill of materials; mounting them is plug-and-play.",
+      "misconceptionSource": "hypothesised; spec sheets list sensor types but rarely emphasise field-of-view alignment.",
+      "source": "Robot vacuum sensor placement and FOV practice (bump switches along the front arc, IR cliff sensors angled at the floor edge, ToF/camera forward-facing); level data in game/data.js CATALOG.sensor[].dir and robot3d.js HALF/FOV tables.",
+      "dependsOn": [
+        "K4"
+      ],
+      "mechanic": "build.pos[sensorId] stores the heading in degrees; sim.js buildConfig() calls robot3d-style validFacing(id, deg) and marks the sensor invalid when |angle| exceeds its half-angle. Avoidance falls back along the degradation chain with avoidPenalty 1.32 (blind) / 1.05 (bump); cliff invalid → 'X' cells become walkable. The 3D bay (#bay) renders the robot, sensor bodies, FOV fans and validity text, and lets the player drag a sensor around the chassis (snaps to 45°) or pick an angle button.",
+      "verification": "requirements.json R12/R13; node: level 4 reference build (IR mounted forward + carto + loop + zones-bcd) 98.2% in 985 s; rotating IR to 45°/90°/180°/315° invalidates it, avoidance degrades to blind and the same build needs 1268 s (inside the 1320 s limit but with little margin); level 3 cliff rotated 90° → fall at 14.9% coverage."
+    },
+    {
+      "id": "K11",
+      "kind": "skill",
+      "statement": "Tight budgets turn the BOM into a trade-off instead of a shopping list: oldflat (¥700) only fits the camera route — 4WD 160 + 32-bit MCU 120 + Li 120 + basic nozzle 0 + camera 140 + encoder 50 + cliff 60 = 650; lidar (320), Linux SoC (300) and track (220) are out of reach, so the only viable stack is visual SLAM with RTAB-Map (loop) or ORB-SLAM3, vision avoidance and BCD zoning → 96.3% in 688 s. carpet (¥1000) fits 32-bit MCU + lidar (diff 80 + 32-bit 120 + Li 120 + roller 80 + lidar 320 + encoder 50 = 770) but not SoC + lidar + extras (950 leaves ¥50, no IMU); GMapping with proposal+resample reaches 97.0%, Karto with SPA 97.0%, Karto plain 94.8%, Cartographer+SoC route 98.2% at ¥950. mansion (¥1250) fits exactly 4WD 160 + SoC 300 + Li 120 + roller 80 + lidar 320 + encoder 50 + cliff 60 = 1090 → 98.3% in 1253 s.",
+      "boundary": "simplified",
+      "boundaryNote": "Prices, power draw and drift multipliers are stylised teaching numbers, not real market prices; only a handful of sensor combinations are modelled per robot.",
+      "misconception": "More sensors is always better; the winning build is the most expensive one.",
+      "misconceptionSource": "hypothesised; hardware-hobby intuition (\"just add a lidar\").",
+      "source": "Level data in game/data.js LEVELS (oldflat / carpet / mansion) and CATALOG prices; sensor requirements in SOFTWARE; harness checks run with sim.js runSimulation().",
+      "dependsOn": [
+        "K3",
+        "K4",
+        "K8",
+        "K10"
+      ],
+      "mechanic": "The three newest levels lower the budget and add overlapping constraints (stairwell + 2 cm threshold + carpet + narrow doors). buildConfig/simulate reject over-budget builds; failure reasons are timeout, docked (battery empty / coverage short) and fall.",
+      "verification": "requirements.json R8 (extended levels); node matrix (seed 1): oldflat — camera route 650 → 96.3% 688 s; morph zoning 90.8% fails; diff wheel 51.0% fails; no cliff sensor → fall at 18.4%; track is 710 (over budget) and times out. carpet — 32-bit + lidar 770: GMapping 97.0%, Karto+SPA 97.0%, Karto plain 94.8%, GMapping plain 94.8%, Hector 93.5% fails (goal 94%), morph 93.1% fails, basic nozzle 82.7% fails, SoC+Cartographer 950 → 98.2%. mansion — 1090 build 98.3% 1253 s, morph 100% 884 s, water 100% 1220 s, 32-bit Karto route 910 → 98.3%; diff wheel 50.4% fails; no cliff → fall 8.0%."
+    },
+    {
+      "id": "K12",
+      "kind": "skill",
+      "statement": "Ranging-based obstacle avoidance can reuse the 360° spinning laser scanner instead of forward ToF / IR: with sensor-lidar mounted, the avoid layer unlocks \"激光雷达测距避障\" (LDS 360° ranging, since Neato XV-11 in 2010), which looks 1.10 m in every direction and does not depend on the sensor heading. Without a lidar, forward-facing ToF (0.85 m, ±15°) or IR (0.40 m, ±35°) are the only ranging options and they go blind when rotated off-forward.",
+      "boundary": "simplified",
+      "boundaryNote": "Lidar avoidance is modelled as a large isotropic look-ahead (1.10) with no occlusion or angular resolution; range and low-obstacle visibility are not simulated.",
+      "misconception": "Lidar is only for SLAM mapping; obstacle avoidance needs separate front sensors.",
+      "misconceptionSource": "hypothesised; entry-level robot kits pair IR/ToF bumpers with a separate mapping lidar.",
+      "source": "Neato XV-11 LDS 360° ranging (2010, data.js HISTORY) and the avoid layer of game/data.js SOFTWARE (avoid-lidar, req REQ_LIDAR, fx { avoid: \"lidar\", look: 1.10 }); sim.js AVOID_KINDS.",
+      "dependsOn": [
+        "K10"
+      ],
+      "mechanic": "In the avoid tree, avoid-lidar is a sibling of avoid-ir / avoid-tof / avoid-vision under 测距式避障 and requires sensor-lidar (optionAvailable() greys it out otherwise). sim.js AVOID_KINDS[\"avoid-lidar\"] = { kinds: [\"sensor-lidar\"], half: 180, range: 1.10 } so its heading window is the full circle and its look-ahead is the largest in the game.",
+      "verification": "node: optionAvailable(\"avoid-lidar\") false when no lidar is mounted, true with sensor-lidar; buildConfig with lidar + avoid-lidar → avoidEff \"avoid-lidar\", look 1.10."
+    },
+    {
+      "id": "K13",
+      "kind": "skill",
+      "statement": "机身形态与传感器安装高度共同决定“整机有效高”：圆盘/方形/长方形/超薄低矮 4 种机身各有底盘高度与转向、贴边特性，带朝向的传感器还要选安装层（L1 贴地 2cm / L2 低位 5cm / L3 高位 8cm / L4 塔顶 9.5cm），整机有效高 = max(机身高度, 最高传感器顶部离地)。只有整机有效高 + 1cm 余量 ≤ 家具净高（床底 12cm、沙发底 10cm），机器人才钻得进去，否则床底/沙发底的灰尘扫不到；超薄低矮机身（7.5cm 起、无雷达塔位）配 L2 低位摄像头才钻得进 10cm 床底，装到 L3 就变 10cm 被挡住。",
+      "boundary": "simplified",
+      "boundaryNote": "净高家具按格子净高（u=12cm、U=10cm）与整机有效高一维比较，忽略了机身长度方向的姿态、钻入后的转向受限与雷达塔直径；真实机器人还要考虑越障姿态与激光被床沿遮挡。",
+      "misconception": "传感器越装越高、看得越远越好，或者换个更矮的机身就一定能钻所有家具底。",
+      "misconceptionSource": "hypothesised; players stack ToF/camera to L3 for range without noticing the height budget.",
+      "source": "game/data.js CATALOG.body（body-disc / body-square / body-rect / body-low）、LAYER_INFO、CLEARANCE、effHeight()/fitsUnder()；sim.js CLEAR_H、passable()、clean()；robot3d.js render() 的高度标尺；LEVELS bedroom（⑩ 床底迷城）。",
+      "dependsOn": [
+        "K10",
+        "K12"
+      ],
+      "mechanic": "选机身（¥0–¥120）与传感器安装层（L1–L4，部分传感器只能装 L2/L3 或 L4）；整机有效高实时显示；3D 装配台画出高度标尺与 10cm/12cm 净高参考线；关卡 ⑩ 床底迷城需要低矮机 + L2 摄像头才能 ≥93%。",
+      "verification": "node: effHeight(body-low + camera L2)=0.075 ≤ 0.10 fit；camera 换 L3 → 0.10+0.01>0.10 被床底挡住（覆盖率掉到 91.2% FAIL）；disc + L3 同样 91.2% FAIL。"
+    },
+    {
+      "id": "K14",
+      "kind": "skill",
+      "statement": "清扫路线、灰尘分布与机器人轨迹都可以还原成三维回放：把格子地图的每种字符翻成立体物件（墙、家具、净高家具的支脚与悬空、门槛/高槛、楼梯口、地毯/长毛毯、线缆/拖鞋、充电座），把试运行的轨迹采样点（每 0.5s 一点）按时间推进，按清洁半径把“第一次被扫到的格子”逐格点亮、灰尘逐粒消失，就能直观看到覆盖率是在哪儿丢的。房间道具用 Blender CLI 批量建模导出 GLB，在 HTTP 预览时由 three.js GLTFLoader 载入并替换程序化占位体。",
+      "boundary": "simplified",
+      "boundaryNote": "3D 回放按轨迹采样点与清洁半径近似重建“第一次扫到”的时刻，不是逐帧仿真状态；GLB 道具只替换外观，尺寸仍按占位槽位做包围盒缩放。",
+      "misconception": "覆盖率数字低只说明算法不好；换成 3D 回放能直接看到是门进不去、床底钻不进还是线缆区没扫到。",
+      "misconceptionSource": "hypothesised; 2D result map hides which 3D obstacle blocked the robot.",
+      "source": "game/scene3d.js（window.RLS3.open）、game/vendor/rl3d.lib.js（three 0.188 + GLTFLoader 的 esbuild IIFE 包）、game/assets-props.js、game/assets/props/*.glb、tools/props_pipeline/blender_props.py、tools/build3d/entry.js。",
+      "dependsOn": [
+        "K13"
+      ],
+      "mechanic": "试运行结果页点「🥽 3D 空间回放」：three.js 画布可拖动旋转/滚轮缩放/双击复位，播放/暂停/进度条/0.5–8× 速度/跟随/暂停后拖到任意时刻；HTTP 预览加载 4 个 Blender GLB（床/沙发/茶几/椅子），file:// 打开时退回程序化占位体。",
+      "verification": "playwright（HTTP）：点 #open-3d 后 canvas 1120×611、#s3d-clock 从 5% 走到 96%、GLBS 200 table/bed/chair/sofa、ERRS none；file:// 下同样无报错（仅不发 GLB 请求）。"
+    },
+    {
+      "id": "K15",
+      "kind": "skill",
+      "statement": "把一张电脑渲染的卧室效果图还原成可进游戏的三维样板间：先让图像模型把空间细节补全成成品场景（壁纸、窗户、书柜、矮柜、落地灯、挂画、绿植、地毯、充电座等 20 类物件），再让它按无文字网格白底拆件，逐件用 Blender CLI 脚本建模导出 GLB，最后在 three.js 里按原图的像素位置摆回 20 类 21 件道具，用并排对比图 + 布局相关/色板余弦/逐格色差验证还原度；游戏里开场即可进入「3D 卧室样板间」自由旋转查看，床底迷城关卡的 3D 回放也换成同一套 GLB 与拼板木地板+条纹壁纸卧室主题。",
+      "boundary": "simplified",
+      "boundaryNote": "样板间是固定相机视角的单房间剖面（5.4m×4.2m×1.75m），道具按槽位等比缩放；床底迷城的 3D 回放仍以 2D 格子逻辑为准，GLB 只替换外观（按槽位尺寸等比缩放，并非 1:1 米制）。",
+      "misconception": "把一件件家具模型做得好看就够了；真正决定“像不像”的是整体构图与机位——同一组 GLB 换个相机仰角/方位，布局相关会明显下降，所以要先对齐原图机位与色板再谈细节。",
+      "misconceptionSource": "hypothesised; prop quality is over-weighted while layout & camera framing dominate perceived similarity.",
+      "source": "game/roomview.js（window.RLRoom.open）、game/assets/room20/*.glb（20 件）、game/assets-props.js（RL_ROOM20 / RL_PROPS）、game/scene3d.js（bedroomTheme 木地板+壁纸、槽位 kind 映射）、robot-lab-tracker/room_scene/（viewer.html、room_scene.js、tools/compare.cjs、compare/metrics.json）。",
+      "dependsOn": [
+        "K14"
+      ],
+      "mechanic": "开场页点「🏠 3D 卧室样板间」打开全屏浮层：20 件 GLB 按 R7 场景摆回 21 处，可拖动旋转/滚轮缩放/自动环绕/双击复位，顶部显示「已载入 20/20 件 | 摆放 21 处」；床底迷城的 3D 回放改为卧室主题（拼板木地板 + 条纹壁纸墙）并载入 room20 的床/沙发/大茶几/小茶几/矮柜/椅子 6 种 GLB。",
+      "verification": "playwright e2e（HTTP 127.0.0.1，1280×800）：样板间 __RLROOM_READY__、chips「已载入 20/20 件 | 摆放 21 处」；ga.json 29 步（脚本前 28 步）28/28 通过；3D 回放 GLB 请求 6/6 HTTP 200、无 console error；截图 qa/shots/r8-*.png。"
+    }
+  ]
+}

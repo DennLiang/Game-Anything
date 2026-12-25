@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>扫地机器人工程师 · 学习搭建机器人</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== 开场 ===================== -->
+  <section id="screen-opening" class="screen">
+    <div class="hero">
+      <div class="hero-kicker">机器人工程入门 · 十二关挑战 · 五层算法树 · 3D 装配台 · 机身与高度</div>
+      <h1 class="hero-title">扫地机器人工程师</h1>
+      <p class="hero-lead" id="opening-lead">从零搭一台会自己打扫的扫地机器人</p>
+      <p class="hero-sub">先选轮子、电路板、电池、清洁模块和各种传感器，再给它配上合适的软件算法——定位建图、清扫路线、路径规划、避障、回充，一层一层选下去，最后按下“试运行”看它真的扫一遍。</p>
+      <div class="hero-steps">
+        <div class="hs"><span class="hs-n">1</span><b>硬件装配</b><span>轮组 · 主控板 · 电池 · 清洁模块 · 传感器</span></div>
+        <div class="hs-arrow">→</div>
+        <div class="hs"><span class="hs-n">2</span><b>软件算法（树状图）</b><span>类别 → 具体算法 → 改进项，逐层下钻</span></div>
+        <div class="hs-arrow">→</div>
+        <div class="hs"><span class="hs-n">3</span><b>试运行验收</b><span>覆盖率、用时、电量、碰撞，诊断再迭代</span></div>
+      </div>
+      <div class="hero-levels" id="hero-levels"></div>
+      <div class="hero-cta">
+        <button id="start" class="btn primary huge">开始搭建</button>
+        <button id="slam-btn" class="btn ghost big">🎬 SLAM 动画讲解</button>
+        <button id="room-btn" class="btn ghost big">🏠 3D 卧室样板间</button>
+        <button id="history-btn" class="btn ghost big">📜 扫地机算法发展史 1959→2022</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 第一步：硬件装配 ===================== -->
+  <section id="screen-hardware" class="screen" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo">⚙</span>扫地机器人工程师</div>
+      <div class="lv"><select class="lv-pick js-lv-pick" title="切换关卡"></select><span class="lv-tag js-lv-tag">入门</span></div>
+      <div class="chips">
+        <span class="chip">目标覆盖 ≥ <b class="js-goal">90%</b></span>
+        <span class="chip">预算 <b class="js-budget">¥450</b></span>
+        <span class="chip">限时 <b class="js-time">8 分钟</b></span>
+      </div>
+      <div class="stepper" data-step="1"><span class="stp on">① 硬件装配</span><span class="stp">② 软件算法</span><span class="stp">③ 试运行</span></div>
+    </header>
+    <div class="hw-wrap">
+      <main class="shelf" id="shelf"></main>
+      <aside class="rail">
+        <div class="rail-card">
+          <h3 class="rail-title">装配清单 <span class="rail-note">点左边的零件装上 / 卸下</span></h3>
+          <ul class="picked picked-hw">
+            <li><span class="k">机身形态</span><span class="v" id="picked-body">圆盘标准机</span></li>
+            <li><span class="k">驱动轮组</span><span class="v empty" id="picked-wheel">未选择</span></li>
+            <li><span class="k">主控板</span><span class="v empty" id="picked-board">未选择</span></li>
+            <li><span class="k">电池</span><span class="v empty" id="picked-battery">未选择</span></li>
+            <li><span class="k">清洁模块</span><span class="v empty" id="picked-cleaner">未选择</span></li>
+          </ul>
+          <div class="sensor-box" id="hw-sensors"></div>
+        </div>
+        <div class="rail-card hw3d-card">
+          <div class="hw3d-head"><h3 class="rail-title">3D 演示</h3><span class="rail-note" id="hw3d-note"></span></div>
+          <canvas id="hw3d" width="318" height="136"></canvas>
+          <button id="open-bay" class="btn mini accent">打开 3D 装配台 · 调整传感器位置</button>
+        </div>
+        <div class="rail-card">
+          <div class="meter-row"><span>花费</span><b id="hw-cost">¥0 / ¥450</b></div>
+          <div class="bar"><div class="bar-fill" id="hw-cost-bar"></div></div>
+          <div class="meter-row"><span>总功率</span><b id="hw-power">0 W</b></div>
+          <div class="meter-row"><span>整机有效高</span><b id="hw-height">— cm</b></div>
+          <div class="meter-row"><span>预计续航</span><b id="hw-runtime">— 分钟</b></div>
+          <div class="hintline" id="hw-tip"></div>
+        </div>
+        <div class="warn" id="hw-warn" hidden></div>
+        <button id="to-software" class="btn primary big" disabled>下一步：配置软件算法</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== 第二步：软件算法 ===================== -->
+  <section id="screen-software" class="screen" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo">⚙</span>扫地机器人工程师</div>
+      <div class="lv"><select class="lv-pick js-lv-pick" title="切换关卡"></select><span class="lv-tag js-lv-tag">入门</span></div>
+      <div class="chips">
+        <span class="chip">目标覆盖 ≥ <b class="js-goal">90%</b></span>
+        <span class="chip">预算 <b class="js-budget">¥450</b></span>
+        <span class="chip">限时 <b class="js-time">8 分钟</b></span>
+      </div>
+      <div class="stepper" data-step="2"><span class="stp done">① 硬件装配</span><span class="stp on">② 软件算法</span><span class="stp">③ 试运行</span></div>
+    </header>
+    <div class="sw-wrap">
+      <main class="sw-list" id="sw-list"></main>
+      <aside class="rail">
+        <div class="rail-card">
+          <h2 class="stage-title">软件算法方案</h2>
+          <p class="rail-sub">硬件是身体，算法是大脑。点每层右边的「选择 ▾」展开树状图：<b>类别 → 具体算法 → 改进项</b>，逐层往下选。灰掉的算法要先补对应硬件。</p>
+          <ul class="picked">
+            <li><span class="k">① 定位与建图</span><span class="v empty" id="rail-picked-nav">未选择</span></li>
+            <li><span class="k">② 清扫路线</span><span class="v empty" id="rail-picked-cover">未选择</span></li>
+            <li><span class="k">③ 路径规划</span><span class="v empty" id="rail-picked-navi">未选择</span></li>
+            <li><span class="k">④ 避障与脱困</span><span class="v empty" id="rail-picked-avoid">未选择</span></li>
+            <li><span class="k">⑤ 回充方式</span><span class="v empty" id="rail-picked-dock">未选择</span></li>
+          </ul>
+        </div>
+        <div class="rail-card"><div class="hw-mini" id="sw-hw-mini"></div></div>
+        <div class="rail-card rail-links">
+          <button id="open-zonedemo2" class="btn mini">🧩 看「分区清扫」怎么分区</button>
+          <button id="open-slam2" class="btn mini">🎬 SLAM 动画讲解（12 种算法）</button>
+          <button id="open-history2" class="btn mini">📜 算法与论文发展史 1959→2022</button>
+        </div>
+        <div class="warn" id="sw-warn" hidden></div>
+        <button id="run-sim" class="btn primary big" disabled>开始试运行</button>
+        <button id="back-hardware" class="btn ghost">← 返回修改硬件</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== 第三步：试运行 ===================== -->
+  <section id="screen-sim" class="screen" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo">⚙</span>扫地机器人工程师</div>
+      <div class="lv"><select class="lv-pick js-lv-pick" title="切换关卡"></select><span class="lv-tag js-lv-tag">入门</span></div>
+      <div class="chips">
+        <span class="chip">目标覆盖 ≥ <b class="js-goal">90%</b></span>
+        <span class="chip">预算 <b class="js-budget">¥450</b></span>
+        <span class="chip">限时 <b class="js-time">8 分钟</b></span>
+      </div>
+      <div class="stepper" data-step="3"><span class="stp done">① 硬件装配</span><span class="stp done">② 软件算法</span><span class="stp on">③ 试运行</span></div>
+    </header>
+    <div class="sim-wrap">
+      <main class="sim-main">
+        <div class="sim-head">
+          <span class="sim-title">试运行 · <span id="sim-plan"></span></span>
+          <span class="sim-state" id="sim-state">试运行中…</span>
+        </div>
+        <canvas id="sim-canvas" width="860" height="500"></canvas>
+        <div class="sim-legend">
+          <span><i class="lg lg-dirt"></i>没扫的灰尘</span>
+          <span><i class="lg lg-clean"></i>已扫干净</span>
+          <span><i class="lg lg-zone"></i>分区着色（按分区法）</span>
+          <span><i class="lg lg-wall"></i>墙 / 家具</span>
+          <span><i class="lg lg-low"></i>净高家具（蓝色：沙发底 12cm / 床底 10cm）</span>
+          <span><i class="lg lg-longcarpet"></i>长毛地毯</span>
+          <span><i class="lg lg-cable"></i>线缆 / 拖鞋</span>
+          <span><i class="lg lg-highstep"></i>3cm 高门槛</span>
+          <span><i class="lg lg-dock"></i>充电座</span>
+          <span><i class="lg lg-robot"></i>机器人</span>
+        </div>
+      </main>
+      <aside class="rail">
+        <div class="rail-card live">
+          <div class="live-row"><span>用时</span><b id="live-time">0s</b></div>
+          <div class="live-row"><span>覆盖率</span><b id="live-cov">0%</b></div>
+          <div class="live-row"><span>电量</span><b id="live-batt">100%</b></div>
+          <div class="live-row"><span>碰撞</span><b id="live-col">0 次</b></div>
+          <div class="live-row"><span>分区</span><b id="live-zone">—</b></div>
+        </div>
+        <div class="rail-card logcard">
+          <h3 class="rail-title">现场播报</h3>
+          <div class="log" id="sim-log"></div>
+        </div>
+        <button id="skip-sim" class="btn primary big">跳过动画，直接看结果</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== 结果 ===================== -->
+  <section id="screen-result" class="screen" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo">⚙</span>扫地机器人工程师</div>
+      <div class="lv"><select class="lv-pick js-lv-pick" title="切换关卡"></select><span class="lv-tag js-lv-tag">入门</span></div>
+      <div class="chips">
+        <span class="chip">目标覆盖 ≥ <b class="js-goal">90%</b></span>
+        <span class="chip">预算 <b class="js-budget">¥450</b></span>
+        <span class="chip">限时 <b class="js-time">8 分钟</b></span>
+      </div>
+      <div class="stepper" data-step="3"><span class="stp done">① 硬件装配</span><span class="stp done">② 软件算法</span><span class="stp done">③ 试运行</span></div>
+    </header>
+    <div class="res-wrap">
+      <div class="res-head">
+        <div id="res-title" class="res-title">清扫成功！</div>
+        <div id="res-sub" class="res-sub"></div>
+      </div>
+      <div class="res-body">
+        <div class="res-left">
+          <canvas id="res-map" width="560" height="330"></canvas>
+          <div class="res-stats" id="res-stats"></div>
+        </div>
+        <aside class="res-right">
+          <h3 class="res-diag-title">诊断 &amp; 建议</h3>
+          <div id="res-diag"></div>
+          <div class="res-actions">
+            <button id="next-level" class="btn primary big" hidden>下一关 →</button>
+            <button id="open-3d" class="btn big accent">🥽 3D 空间回放</button>
+      <button id="retry" class="btn big">调整方案再试</button>
+            <button id="home-btn" class="btn ghost">返回首页</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ===================== 浮层：3D 装配台 ===================== -->
+<div id="bay" class="overlay" hidden>
+  <div class="ov-panel bay-panel">
+    <div class="ov-head">
+      <div><b class="ov-title">3D 装配台</b><span class="ov-sub">在 3D 里直接拖动传感器绕机身转（吸附 45°）；拖空白处旋转视角，滚轮缩放</span></div>
+      <button id="bay-close" class="btn mini primary">完成装配</button>
+    </div>
+    <div class="bay-body">
+      <canvas id="bay-canvas" width="800" height="540"></canvas>
+      <aside class="bay-side">
+        <div class="bay-sec">
+          <h4>可调朝向的传感器 <span class="tiny">点一个，然后拖 / 选角度</span></h4>
+          <div class="bay-list" id="bay-list"></div>
+        </div>
+        <div class="bay-sec">
+          <h4>安装角度 <span class="tiny" id="bay-info-name"></span></h4>
+          <div class="bay-dirs" id="bay-dirs"></div>
+        </div>
+        <div class="bay-sec">
+          <h4>安装层（高度） <span class="tiny" id="bay-layer-name"></span></h4>
+          <div class="bay-dirs" id="bay-layers"></div>
+        </div>
+        <div class="bay-info" id="bay-info"></div>
+        <div class="bay-sec">
+          <h4>朝向固定的部件</h4>
+          <div class="bay-fixed" id="bay-fixed"></div>
+        </div>
+        <div class="bay-tip" id="bay-tip">传感器的「朝前」很关键：避障传感器转歪/转后了会失效，悬崖传感器没朝前就看不见楼梯口。</div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 浮层：分区演示 ===================== -->
+<div id="zonedemo" class="overlay" hidden>
+  <div class="ov-panel zd-panel">
+    <div class="ov-head">
+      <div><b class="ov-title">分区清扫 · 三种分区方法对照</b><span class="ov-sub">把地图切成可扫区域，再一块一块用弓字扫</span></div>
+      <div class="zd-tools">
+        <label class="zd-lvlabel">看哪一关：<select id="zd-level"></select></label>
+        <button id="zd-close" class="btn mini primary">关闭</button>
+      </div>
+    </div>
+    <div class="zd-tabs" id="zd-tabs">
+      <button class="zdt" data-m="bcd" id="zdt-bcd">BCD 牛耕式细胞分解</button>
+      <button class="zdt" data-m="morph" id="zdt-morph">形态学连通域</button>
+      <button class="zdt" data-m="water" id="zdt-water">分水岭（距离变换）</button>
+    </div>
+    <div class="zd-ctl" id="zd-ctl">
+      <button id="zd-play" class="zd-btn primary">⏸ 暂停</button>
+      <button id="zd-replay" class="zd-btn">⏮ 重播</button>
+      <button id="zd-step" class="zd-btn">⏭ 下一步</button>
+      <select id="zd-speed" class="zd-sel" title="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <input id="zd-prog" class="zd-prog" type="range" min="0" max="1000" value="0" step="1" title="拖动看任意一步">
+    </div>
+    <div class="zd-phase" id="zd-phase">准备中…</div>
+    <div class="zd-body">
+      <div class="zd-col"><canvas id="zd-c0" width="330" height="230"></canvas><div class="zd-cap" id="zd-cap0"></div></div>
+      <div class="zd-col"><canvas id="zd-c1" width="330" height="230"></canvas><div class="zd-cap" id="zd-cap1"></div></div>
+      <div class="zd-col"><canvas id="zd-c2" width="330" height="230"></canvas><div class="zd-cap" id="zd-cap2"></div></div>
+    </div>
+    <div class="zd-note" id="zd-note"></div>
+    <div class="zd-steps" id="zd-steps"></div>
+  </div>
+</div>
+
+<!-- ===================== 浮层：SLAM 动画讲解 ===================== -->
+<div id="slamdemo" class="overlay" hidden>
+  <div class="ov-panel slam-panel">
+    <div class="ov-head">
+      <div><b class="ov-title">SLAM 动画讲解 · 定位与建图是怎么跑起来的</b><span class="ov-sub">选一种算法，看它绕房间走一圈：前端观测 → 位姿估计 → 回环检测 → 位姿图优化，把漂移拉回来</span></div>
+      <button id="slam-close" class="btn mini primary">关闭</button>
+    </div>
+    <div class="slam-body">
+      <aside class="slam-list" id="slam-list"></aside>
+      <main class="slam-main">
+        <div class="slam-ctl">
+          <button id="slam-play" class="zd-btn primary">⏸ 暂停</button>
+          <button id="slam-replay" class="zd-btn">⏮ 重播</button>
+          <select id="slam-speed" class="zd-sel" title="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+          <input id="slam-prog" class="zd-prog" type="range" min="0" max="1000" value="0" step="1" title="拖动看任意一步">
+        </div>
+        <canvas id="slam-canvas" width="620" height="380"></canvas>
+        <div class="zd-phase" id="slam-phase">准备中…</div>
+        <div class="slam-legend">
+          <span><i class="sl sl-truth"></i>真实房间 / 真实轨迹</span>
+          <span><i class="sl sl-est"></i>算法估计的轨迹与地图墙</span>
+          <span><i class="sl sl-scan"></i>当前观测（激光扇 / 相机视锥）</span>
+          <span><i class="sl sl-loop"></i>回环约束</span>
+          <span><i class="sl sl-seed"></i>粒子 / 路标点</span>
+        </div>
+      </main>
+      <aside class="slam-info" id="slam-info"></aside>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 浮层：算法发展史 ===================== -->
+<div id="history" class="overlay" hidden>
+  <div class="ov-panel hs-panel">
+    <div class="ov-head">
+      <div><b class="ov-title">扫地机器人 · 论文 / 开源 / 产品发展史</b><span class="ov-sub">1959 → 2022 · 29 个里程碑 · 点「在游戏里试试 →」直接跳到对应算法的树状图</span></div>
+      <button id="hs-close" class="btn mini primary">关闭</button>
+    </div>
+    <div class="hs-body" id="hs-body"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="sim.js"></script>
+<script src="robot3d.js"></script>
+<script src="vendor/rl3d.lib.js"></script>
+<script src="slamdemo.js"></script>
+<script src="assets-props.js"></script>
+<script src="scene3d.js"></script>
+<script src="roomview.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
